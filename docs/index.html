@@ -2531,6 +2531,27 @@ function esc(s) { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').re
 function fmtN(n) { return n >= 10000 ? (n/10000).toFixed(1).replace(/\.0$/,'') + ' 万' : String(n); }
 const BOOKS = DATA.books;
 const bookById = id => BOOKS.find(b => b.id === id) || BOOKS[0];
+
+const liHtml = it => `<li><div class="q">${esc(it.t)}</div>
+  <div class="row2"><span class="cnt">${fmtN(it.n)} 人划过</span><span class="chap">${esc(it.c)}</span></div>
+  <button class="feather" data-quote="${esc(it.t)}" data-n="${it.n}" data-ch="${esc(it.c)}">羽</button></li>`;
+document.addEventListener('click', e => {
+  const btn = e.target.closest('.showall'); if (!btn) return;
+  const bk = DATA.books.find(b => b.id === btn.dataset.book); if (!bk) return;
+  const items = bk.editions[+btn.dataset.ed].items;
+  const c = document.querySelector(`#view-${bk.id} #tab-${btn.dataset.tab}`); if (!c) return;
+  if (btn.dataset.tab === 'hot') {
+    c.innerHTML = `<ol class="rank">` + items.map(liHtml).join('') + `</ol>`;
+  } else {
+    const order = new Map();
+    for (const it of items) { if (!order.has(it.c)) order.set(it.c, []); order.get(it.c).push(it); }
+    let h = '';
+    for (const [ch, arr] of order) h += `<div class="chgroup">${esc(ch)}</div><ol class="rank">` + arr.map(liHtml).join('') + `</ol>`;
+    c.innerHTML = h;
+  }
+  track('show_all', { book: bk.id });
+  btn.remove();
+});
 let CURRENT = { book: null, item: null };
 
 function renderBook(m) {
@@ -2550,36 +2571,26 @@ function renderBook(m) {
       <b>${esc(e.label)}</b> · 全池 ${e.pool} 条${e.rating ? ' · ' + esc(e.rating) : ''} ·
       <a href="${m.link}" target="_blank" rel="noopener">去微信读书读原书</a></div>`).join('');
 
-  const liHtml = it => `<li><div class="q">${esc(it.t)}</div>
-      <div class="row2"><span class="cnt">${fmtN(it.n)} 人划过</span><span class="chap">${esc(it.c)}</span></div>
-      <button class="feather" data-quote="${esc(it.t)}" data-n="${it.n}" data-ch="${esc(it.c)}">羽</button></li>`;
+
 
   const LIMIT = 150;
-  const renderLimit = (container, total) => {
-    if (container.querySelector('.showall')) return;
-    const btn = document.createElement('button');
-    btn.className = 'showall'; btn.textContent = '显示全部 ' + total + ' 条';
-    btn.onclick = () => { container.dataset.full = '1'; drawInto(); btn.remove(); };
-    container.appendChild(btn);
+  const drawHot = ed => {
+    const c = root.querySelector('#tab-hot');
+    c.dataset.ed = ed; c.dataset.full = '';
+    c.innerHTML = `<ol class="rank">` + m.editions[ed].items.slice(0, LIMIT).map(liHtml).join('') + `</ol>`;
+    if (m.editions[ed].items.length > LIMIT) c.insertAdjacentHTML('beforeend', `<button class="showall" data-book="${m.id}" data-ed="${ed}" data-tab="hot">显示全部 ${m.editions[ed].items.length} 条</button>`);
   };
-  let curEd = 0, curTab = 'hot';
-  const drawInto = () => {
-    const items = m.editions[curEd].items;
-    const full = root.querySelector('#tab-' + curTab).dataset.full === '1';
-    const show = full ? items : items.slice(0, LIMIT);
-    if (curTab === 'hot') {
-      root.querySelector('#tab-hot').innerHTML = `<ol class="rank">` + show.map(liHtml).join('') + `</ol>`;
-    } else {
-      const order = new Map();
-      for (const it of show) { if (!order.has(it.c)) order.set(it.c, []); order.get(it.c).push(it); }
-      let h = '';
-      for (const [ch, arr] of order) h += `<div class="chgroup">${esc(ch)}</div><ol class="rank">` + arr.map(liHtml).join('') + `</ol>`;
-      root.querySelector('#tab-seq').innerHTML = h;
-    }
-    if (!full && items.length > LIMIT) renderLimit(root.querySelector('#tab-' + curTab), items.length);
+  const drawSeq = ed => {
+    const c = root.querySelector('#tab-seq');
+    c.dataset.ed = ed; c.dataset.full = '';
+    const items = m.editions[ed].items.slice(0, LIMIT);
+    const order = new Map();
+    for (const it of items) { if (!order.has(it.c)) order.set(it.c, []); order.get(it.c).push(it); }
+    let h = '';
+    for (const [ch, arr] of order) h += `<div class="chgroup">${esc(ch)}</div><ol class="rank">` + arr.map(liHtml).join('') + `</ol>`;
+    c.innerHTML = h;
+    if (m.editions[ed].items.length > LIMIT) c.insertAdjacentHTML('beforeend', `<button class="showall" data-book="${m.id}" data-ed="${ed}" data-tab="seq">显示全部 ${m.editions[ed].items.length} 条</button>`);
   };
-  const drawHot = edIdx => { curEd = edIdx; curTab = 'hot'; drawInto(); };
-  const drawSeq = edIdx => { curEd = edIdx; curTab = 'seq'; drawInto(); };
   const drawX = () => {
     root.querySelector('#tab-x').innerHTML = m.x.map(seg =>
       `<div class="xseg"><h3><b>${esc(seg.seg)}</b></h3>` + seg.rows.map(r =>
