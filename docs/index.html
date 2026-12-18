@@ -2559,7 +2559,7 @@ function renderBook(m) {
     if (container.querySelector('.showall')) return;
     const btn = document.createElement('button');
     btn.className = 'showall'; btn.textContent = '显示全部 ' + total + ' 条';
-    btn.onclick = () => { container.dataset.full = '1'; redraw(); btn.remove(); };
+    btn.onclick = () => { container.dataset.full = '1'; drawInto(); btn.remove(); };
     container.appendChild(btn);
   };
   let curEd = 0, curTab = 'hot';
