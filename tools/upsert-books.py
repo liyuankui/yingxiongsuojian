@@ -27,18 +27,24 @@ data = json.loads(m.group(1))
 books = data["books"]
 
 for op in ops:
-    raw = op["rawdir"]
-    chapters = {c["chapterUid"]: c for c in json.load(open(f"{raw}/{op['bookId']}-chapters.json"))["chapters"]}
     excl = set(op.get("exclude_uids", []))
-    pool = [it for it in json.load(open(f"{raw}/{op['bookId']}-merged.json")) if it["chapterUid"] not in excl and it.get("markText")]
+    raw = op.get("rawdir")
+    if op.get("pool_json"):
+        # 海伯利安系 merge-book.ts 产物:{order,chUid,title,text,main,alt,max} 平铺行
+        rows = [r for r in json.load(open(op["pool_json"])) if r.get("text")]
+        items = [{"c": r.get("title") or f"uid{r['chUid']}", "o": r["order"], "n": r.get("max") or 0, "t": r["text"]} for r in rows]
+        items.sort(key=lambda x: (x["o"], -x["n"]))
+    else:
+        chapters = {c["chapterUid"]: c for c in json.load(open(f"{raw}/{op['bookId']}-chapters.json"))["chapters"]}
+        pool = [it for it in json.load(open(f"{raw}/{op['bookId']}-merged.json")) if it["chapterUid"] not in excl and it.get("markText")]
 
-    def lab(u):
-        c = chapters.get(u)
-        return (c.get("title") or f"第{(c or {}).get('chapterIdx', u)}章") if c else f"uid{u}"
+        def lab(u):
+            c = chapters.get(u)
+            return (c.get("title") or f"第{(c or {}).get('chapterIdx', u)}章") if c else f"uid{u}"
 
-    items = [{"c": lab(it["chapterUid"]), "o": chapters.get(it["chapterUid"], {}).get("chapterIdx", it["chapterUid"]),
-              "n": it.get("totalCount") or 0, "t": it["markText"]} for it in pool]
-    items.sort(key=lambda x: (x["o"], -x["n"]))
+        items = [{"c": lab(it["chapterUid"]), "o": chapters.get(it["chapterUid"], {}).get("chapterIdx", it["chapterUid"]),
+                  "n": it.get("totalCount") or 0, "t": it["markText"]} for it in pool]
+        items.sort(key=lambda x: (x["o"], -x["n"]))
     top1 = max((i["n"] for i in items), default=0)
     rating = op.get("rating") or (f"top1 {CH_FMT_万(top1)}人划线" if top1 else "")
     entry = {"id": op["id"], "name": op["name"], "author": op["author"], "cat": op["cat"],
